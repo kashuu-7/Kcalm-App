@@ -7,7 +7,7 @@ import {
   CalendarDays,
   Home,
   Play,
-  ShoppingCart,
+  ChefHat,
   UserRound,
 } from "lucide-react";
 import { useGrocery } from "../smart-grocery/groceryStore";
@@ -17,7 +17,7 @@ const ITEMS = [
   { label: "Dashboard", href: "/dashboard", Icon: Home },
   { label: "Plan", href: "/daily-plan", Icon: CalendarDays },
   { label: "Player", href: "/recipe-player", Icon: Play },
-  { label: "Grocery", href: "/smart-grocery", Icon: ShoppingCart },
+  { label: "Kitchen", href: "/my-kitchen", Icon: ChefHat },
   { label: "Insights", href: "/insights", Icon: BarChart3 },
   { label: "Profile", href: "/profile", Icon: UserRound },
 ];
@@ -37,7 +37,7 @@ export default function MobileNav() {
       {ITEMS.map(({ label, href, Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         const badge =
-          href === "/smart-grocery" && remaining > 0 ? remaining : null;
+          href === "/my-kitchen" && remaining > 0 ? remaining : null;
 
         return (
           <Link

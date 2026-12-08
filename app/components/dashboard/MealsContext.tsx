@@ -475,6 +475,104 @@ async function selectMeal(meal: Meal) {
   }
 }
 
+/* ---------------- My Kitchen: recipe ko aaj ke plan mein daalo ---------------- */
+
+export type TodaySlotCheck =
+  | { ok: true; slotType: string; current: string | null }
+  | { ok: false; message: string };
+
+// Aaj ka din taaza parho (plan na ho to loadDay khud bana deta hai) aur tayyar hone ka intezar
+async function freshToday(): Promise<DayData | null> {
+  syncOwner();
+  const key = dayKey(0);
+  if (!inflight.has(key)) void loadDay(0);
+  return new Promise((resolve) => {
+    const check = () => {
+      const d = state.days[key];
+      if (!d || d.status === "loading") return;
+      listeners.delete(check);
+      resolve(d.status === "ready" ? d : null);
+    };
+    listeners.add(check);
+    check();
+  });
+}
+
+// Is meal type ka pehla slot jo abhi khaya nahi gaya (na mile to -1)
+function findSlot(d: DayData, mealType: string): { index: number; anyOfType: boolean } {
+  let anyOfType = false;
+  for (let i = 0; i < d.slots.length; i++) {
+    if (d.slots[i].id !== mealType) continue;
+    anyOfType = true;
+    if (d.itemIds[i] && !d.logged[i]) return { index: i, anyOfType };
+  }
+  return { index: -1, anyOfType };
+}
+
+/** Confirm se pehle: kya aaj ke plan mein is meal ki jagah ye recipe lag sakti hai? */
+export async function checkTodaySlot(recipeId: string, mealType: string): Promise<TodaySlotCheck> {
+  const me = ownerKey;
+  const d = await freshToday();
+  if (ownerKey !== me) return { ok: false, message: "Your account changed. Please try again." };
+  const label = api.slotLabel(mealType).toLowerCase();
+  if (!d || !d.planId) return { ok: false, message: "Couldn't load today's plan. Please try again." };
+
+  const already = d.meals.findIndex((m) => m?.id === recipeId);
+  if (already >= 0) {
+    const where = d.slots[already]?.type.toLowerCase() ?? "meal";
+    return { ok: false, message: `This recipe is already in today's ${where}.` };
+  }
+  const { index, anyOfType } = findSlot(d, mealType);
+  if (index < 0) {
+    return {
+      ok: false,
+      message: anyOfType
+        ? `You've already logged today's ${label}, so it can't be replaced.`
+        : `Today's plan has no ${label}.`,
+    };
+  }
+  return { ok: true, slotType: d.slots[index].type, current: d.meals[index]?.name ?? null };
+}
+
+/** Aaj ke us meal ki jagah ye recipe (backend swap + recipe_id). Wapas: error message ya null */
+export async function addRecipeToToday(recipeId: string, mealType: string): Promise<string | null> {
+  syncOwner();
+  const me = ownerKey;
+  const key = dayKey(0);
+  const d = state.days[key];
+  if (!d || d.status !== "ready" || !d.planId) return "Couldn't load today's plan. Please try again.";
+  const { index } = findSlot(d, mealType);
+  const itemId = index >= 0 ? d.itemIds[index] : null;
+  if (!itemId) return "This meal can't be replaced anymore.";
+
+  try {
+    const plan = await api.swapItem(d.planId, itemId, recipeId);
+    if (ownerKey !== me) return null;
+    await applyPlan(key, plan);
+    return null;
+  } catch (e) {
+    if (ownerKey !== me) return null;
+    const code = e instanceof ApiError ? e.code : undefined;
+    // Plan ki halat badal gayi ho sakti hai: taaza parh lo (swap dobara nahi bhejte)
+    if (code !== "NO_SWAP_CANDIDATE") void loadDay(0);
+    switch (code) {
+      case "NO_SWAP_CANDIDATE":
+        return "This recipe doesn't fit today's plan for that meal (diet, time or nutrition rules).";
+      case "MEAL_PLAN_ITEM_ALREADY_LOGGED":
+        return "That meal is already logged, so it can't be replaced.";
+      case "MEAL_PLAN_ARCHIVED":
+      case "MEAL_PLAN_ITEM_NOT_FOUND":
+        return "Today's plan changed. Please try again.";
+      case "MEAL_PLAN_INPUTS_CHANGED":
+      case "MEAL_SOLVER_TIME_LIMIT_EXCEEDED":
+        return "Your plan is busy updating. Try again in a moment.";
+    }
+    return e instanceof ApiError && e.status !== 0
+      ? "Couldn't add this recipe to your plan. Please try again."
+      : "Couldn't reach the server. Check today's plan before trying again.";
+  }
+}
+
 function pickSnack(snack: Snack) {
   const m = state.modal;
   if (!m || m.type !== "snack") return;

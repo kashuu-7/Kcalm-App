@@ -43,9 +43,9 @@ const PAGES: Record<string, { title: string; subtitle: string }> = {
     subtitle:
       "Follow your personalized recipe step by step with guided instructions.",
   },
-  "/smart-grocery": {
-    title: "Smart Grocery",
-    subtitle: "Your weekly ingredients, organized and ready to shop.",
+  "/my-kitchen": {
+    title: "My Kitchen",
+    subtitle: "Tick what you have. Kcalm designs recipes around it.",
   },
   "/insights": {
     title: "Insights",

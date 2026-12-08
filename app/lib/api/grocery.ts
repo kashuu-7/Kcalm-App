@@ -3,6 +3,7 @@ import { createWeeklyPlan, isoFromDate } from "./meals";
 
 export type BackendGroceryItem = {
   id: string;
+  food_id?: string | null;
   food_name: string;
   quantity: number;
   unit: string;
@@ -75,6 +76,11 @@ export async function createListFromCurrentWeek(): Promise<BackendGroceryList | 
     if (e instanceof ApiError && e.status === 409) return fetchActiveList();
     throw e;
   }
+}
+
+/** Ek list dobara parho (transfer ke baad reconcile ke liye) */
+export function fetchList(listId: string): Promise<BackendGroceryList> {
+  return apiFetch<BackendGroceryList>(`/grocery-lists/${listId}`);
 }
 
 export function setItemChecked(

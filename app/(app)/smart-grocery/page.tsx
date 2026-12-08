@@ -1,8 +1,7 @@
-import React from 'react'
-import GroceryHome from '../../components/smart-grocery/GroceryHome'
+import { redirect } from "next/navigation";
 
-export default function page() {
-  return (
-    <GroceryHome />
-  )
+// Smart Grocery ab My Kitchen ke "Shopping list" tab mein hai.
+// Purane links (jaise recipe se "grocery par jao") yahan aa kar wahin pahunch jate hain.
+export default function SmartGroceryRedirect() {
+  redirect("/my-kitchen?tab=shopping");
 }

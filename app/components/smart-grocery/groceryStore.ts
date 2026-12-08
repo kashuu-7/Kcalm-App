@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { userKey } from "../../lib/userStorage";
 import * as api from "../../lib/api/grocery";
+import {
+  isAmbiguous,
+  kitchenErrorMessage,
+  transferToKitchen,
+} from "../../lib/api/kitchen";
 
 export type AisleId =
   | "vegetables"
@@ -53,6 +58,8 @@ type State = {
   listId: string | null;
   status: Status;
   shoppingIds: string[] | null; // shopping mode mein dikhne wale items (null = mode band)
+  buying: string[]; // jin items ka kitchen-transfer chal raha hai
+  unknown: string[]; // transfer ka jawab gum: list dobara parhne tak tap band
 };
 
 const INITIAL_STATE: State = {
@@ -60,6 +67,8 @@ const INITIAL_STATE: State = {
   listId: null,
   status: "loading",
   shoppingIds: null,
+  buying: [],
+  unknown: [],
 };
 
 /* ---------------- Backend <-> UI ka mapping ---------------- */
@@ -160,6 +169,7 @@ function applyList(list: api.BackendGroceryList) {
     listId: list.grocery_list_id,
     status: "ready",
     shoppingIds: state.shoppingIds ? [...state.shoppingIds, ...added] : null,
+    unknown: [], // server ki taaza list aa gayi: ab kuch "pata nahi" nahi
   });
 }
 
@@ -240,6 +250,63 @@ async function setChecked(ids: string[], checked: boolean) {
 export function toggleItem(id: string) {
   const item = state.items.find((i) => i.id === id);
   if (item) void setChecked([id], !item.checked);
+}
+
+/**
+ * My Kitchen (backend on): "bought" tick = kitchen-transfer PUT, legacy PATCH nahi.
+ * Item checked + kitchen mein available ek hi transaction mein hota hai.
+ * Sirf user ke tap se bulao; apne aap dobara nahi bheja jata.
+ * Wapas: user ke liye message ya null.
+ */
+export async function buyItem(id: string, onDone?: () => void): Promise<string | null> {
+  const listId = state.listId;
+  const me = ownerKey;
+  const item = state.items.find((i) => i.id === id);
+  if (!listId || !item || item.checked) return null;
+  if (state.buying.includes(id) || state.unknown.includes(id)) return null;
+
+  const stillMine = () => ownerKey === me && state.listId === listId;
+  set({
+    buying: [...state.buying, id],
+    items: state.items.map((i) => (i.id === id ? { ...i, checked: true } : i)),
+  });
+
+  let message: string | null = null;
+  try {
+    await transferToKitchen(listId, id);
+  } catch (e) {
+    if (!stillMine()) return null;
+    message = kitchenErrorMessage(e);
+    if (isAmbiguous(e)) {
+      // Save hua ya nahi, pata nahi: tap band rakho jab tak list dobara na parh lein
+      set({ unknown: [...state.unknown, id] });
+      message = `We couldn't confirm whether "${item.name}" was saved. Checking your list…`;
+    } else {
+      set({ items: state.items.map((i) => (i.id === id ? { ...i, checked: false } : i)) });
+    }
+  } finally {
+    if (stillMine()) set({ buying: state.buying.filter((x) => x !== id) });
+  }
+
+  if (!stillMine()) return null;
+  // Kamyabi ho ya na ho: server se list aur kitchen dobara parho (sirf GET)
+  const wasUnknown = state.unknown.includes(id);
+  try {
+    const fresh = await api.fetchList(listId);
+    if (!stillMine()) return null;
+    applyList(fresh);
+    if (wasUnknown) {
+      // List ka checked transfer ke saath hi commit hota hai: isi se pata chal gaya
+      const saved = fresh.items.find((i) => i.id === id)?.checked;
+      message = saved ? null : `"${item.name}" wasn't saved. Tap it again to retry.`;
+    }
+  } catch {
+    if (stillMine() && state.unknown.includes(id)) {
+      message = `We couldn't confirm whether "${item.name}" was saved. Refresh the page before trying again.`;
+    }
+  }
+  onDone?.();
+  return message;
 }
 
 export function setItemsChecked(ids: string[], checked: boolean) {
@@ -361,10 +428,12 @@ export function useGrocery() {
       remainingCost: sum(items.filter((i) => !i.checked)),
       shopping: s.shoppingIds !== null,
       shoppingIds: s.shoppingIds,
+      buying: new Set(s.buying),
+      unknown: new Set(s.unknown),
       loading: s.status === "loading",
       error: s.status === "error",
     };
-  }, [s.items, s.shoppingIds, s.status]);
+  }, [s.items, s.shoppingIds, s.status, s.buying, s.unknown]);
 }
 
 /* ---------------- Helpers ---------------- */
