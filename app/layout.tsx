@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 // Page dikhne se pehle: saved dark theme sirf app ke pages par lagao (flash na ho)
-const themeScript = `(function(){try{if(/^\\/(dashboard|daily-plan|recipe-player|smart-grocery|insights|profile|calibration)(\\/|$)/.test(location.pathname)&&localStorage.getItem("kcalm-theme")==="dark"){document.documentElement.classList.add("dark")}}catch(e){}})();`;
+const themeScript = `(function(){try{if(/^\\/(dashboard|daily-plan|recipe-player|smart-grocery|my-kitchen|insights|profile|calibration)(\\/|$)/.test(location.pathname)&&localStorage.getItem("kcalm-theme")==="dark"){document.documentElement.classList.add("dark")}}catch(e){}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -16,6 +16,13 @@ const ALLOWED = new Set([
   "notifications", "ai", "integrations", "daily-metrics",
 ]);
 
+// My Kitchen backend abhi production par deploy nahi: flag off ho to /kitchen aur
+// grocery ke kitchen-transfer(s) routes backend tak jate hi nahi (lib/kitchen/flag.ts).
+const KITCHEN_ON = process.env.NEXT_PUBLIC_KITCHEN_API === "on";
+const isKitchenRoute = (path: string[]) =>
+  path[0] === "kitchen" ||
+  (path[0] === "grocery-lists" && path.some((p) => p === "kitchen-transfer" || p === "kitchen-transfers"));
+
 type Ctx = { params: Promise<{ path: string[] }> };
 type Store = Awaited<ReturnType<typeof cookies>>;
 type Tokens = {
@@ -72,7 +79,11 @@ async function refreshSession(store: Store): Promise<string | null> {
 
 async function handler(req: NextRequest, ctx: Ctx) {
   const { path } = await ctx.params;
-  if (path.some((p) => p === ".." || p === ".") || !ALLOWED.has(path[0])) {
+  const allowed = ALLOWED.has(path[0]) || (KITCHEN_ON && path[0] === "kitchen");
+  if (path.some((p) => p === ".." || p === ".") || !allowed) {
+    return fail(404, "NOT_FOUND", "Not found");
+  }
+  if (!KITCHEN_ON && isKitchenRoute(path)) {
     return fail(404, "NOT_FOUND", "Not found");
   }
   const joined = path.join("/");
@@ -144,10 +155,14 @@ async function handler(req: NextRequest, ctx: Ctx) {
   }
 
   if (upstream.status === 401 && token) clearTokens(store);
-  if (upstream.status === 204) return new NextResponse(null, { status: 204 });
+  // Sab jawab user ke apne hain: browser/CDN cache na kare (errors bhi)
+  if (upstream.status === 204) {
+    return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+  }
 
     const headers: Record<string, string> = {
     "Content-Type": upstream.headers.get("content-type") ?? "application/json",
+    "Cache-Control": "no-store",
   };
   // 429 par browser ko bhi pata chale kitni der baad dobara try karna hai
   const retryAfter = upstream.headers.get("retry-after");

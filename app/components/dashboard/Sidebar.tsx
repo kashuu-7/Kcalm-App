@@ -8,7 +8,7 @@ import {
   Home,
   CalendarDays,
   Play,
-  ShoppingCart,
+  ChefHat,
   LogOut,
   UserRound,
   BarChart3,
@@ -45,10 +45,10 @@ const menuItems = [
     icon: Play,
   },
   {
-    name: "Smart Grocery",
-    href: "/smart-grocery",
-    icon: ShoppingCart,
-  },
+  name: "My Kitchen",
+  href: "/my-kitchen",
+  icon: ChefHat,
+},
   {
     name: "Insights",
     href: "/insights",
@@ -186,7 +186,7 @@ const logout = async () => {
               const isActive = pathname === item.href;
               // Grocery ke baaki bache items ka live count (0 ho to badge nahi)
               const badge =
-                item.href === "/smart-grocery" && remaining > 0
+              item.href === "/my-kitchen" && remaining > 0
                   ? String(remaining)
                   : null;
 

@@ -44,7 +44,7 @@ const PAGES: SearchItem[] = [
   { id: "page-dashboard", group: "Pages", label: "Dashboard", href: "/dashboard", Icon: Home, keywords: "home overview today" },
   { id: "page-daily-plan", group: "Pages", label: "Daily Plan", href: "/daily-plan", Icon: CalendarDays, keywords: "meals schedule snack swap" },
   { id: "page-recipe-player", group: "Pages", label: "Recipe Player", href: "/recipe-player", Icon: Play, keywords: "cook steps video" },
-  { id: "page-smart-grocery", group: "Pages", label: "Smart Grocery", href: "/smart-grocery", Icon: ShoppingCart, keywords: "shopping list ingredients" },
+  { id: "page-my-kitchen", group: "Pages", label: "My Kitchen", href: "/my-kitchen", Icon: ShoppingCart, keywords: "pantry fridge ingredients recipes shopping list grocery" },
   { id: "page-insights", group: "Pages", label: "Insights", href: "/insights", Icon: BarChart3, keywords: "progress weight steps habits" },
   { id: "page-profile", group: "Pages", label: "Profile", href: "/profile", Icon: UserRound, keywords: "account settings plan" },
   { id: "page-recalibrate", group: "Pages", label: "Recalibrate targets", href: ONBOARDING_STEPS[0].href, Icon: Target, keywords: "calibration onboarding calories macros" },
@@ -122,7 +122,7 @@ const results = useMemo<SearchItem[]>(() => {
     group: "Groceries",
     label: g.name,
     hint: `${ALL_GROUPS.find((a) => a.id === g.aisle)?.label ?? ""} · ${g.qty}`,
-    href: "/smart-grocery",
+    href: "/my-kitchen?tab=shopping",
     Icon: ShoppingBasket,
   }));
 
