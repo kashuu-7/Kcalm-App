@@ -10,7 +10,7 @@ import {
   ChevronRight,
   Plus,
   RefreshCw,
-  ShoppingCart,
+  CookingPot,
 } from "lucide-react";
 
 const bricolage = Bricolage_Grotesque({
@@ -200,11 +200,11 @@ export default function MealsRight() {
               <ChevronRight size={15} />
             </span>
           </button>
-          <Link href="/smart-grocery" className={actionClass}>
+          <Link href="/my-kitchen" className={actionClass}>
             <span className="w-[34px] h-[34px] rounded-[11px] bg-[#FFF4D8] text-[#A77B00] grid place-items-center">
-              <ShoppingCart size={16} />
+              <CookingPot size={16} />
             </span>
-            Open grocery list
+            Cook from my kitchen
             <span className="text-[#8e978f] ml-auto ">
               <ChevronRight size={15} />
             </span>

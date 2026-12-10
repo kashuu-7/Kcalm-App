@@ -309,6 +309,68 @@ export function deleteSnack(id: string): Promise<void> {
   return apiFetch<void>(`/nutrition/snacks/${id}`, { method: "DELETE" });
 }
 
+/** Catalog food ka snack: backend grams se nutrition khud nikalta hai */
+export async function createFoodSnack(
+  date: string,
+  foodId: string,
+  grams: number,
+): Promise<SnackData> {
+  const r = await apiFetch<SnackRecord>("/nutrition/snacks", {
+    method: "POST",
+    json: { log_date: date, food_id: foodId, quantity_grams: grams },
+  });
+  return toSnack(r);
+}
+
+/* ---------------- Foods (snack search) ---------------- */
+
+export type FoodHit = { id: string; name: string; category: string };
+
+/** GET /foods?search= : sirf naam aur category (nutrition detail se) */
+export async function searchFoods(query: string, limit = 20): Promise<FoodHit[]> {
+  const q = query.trim();
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (q) params.set("search", q);
+  const r = await apiFetch<{ items: FoodHit[] }>(`/foods?${params}`);
+  return r.items ?? [];
+}
+
+export type FoodServing = { name: string; grams: number };
+
+/** Ek food ki per-serving nutrition (snack sheet ke liye) */
+export type FoodPortion = {
+  id: string;
+  name: string;
+  servings: FoodServing[]; // kam az kam ek (warna 100 g)
+  per100: { kcal: number; p: number; c: number; f: number };
+  complete: boolean; // chaaron macros hain? warna backend food_id wala snack 422 deta hai
+};
+
+type FoodDetailRecord = {
+  id: string;
+  name: string;
+  nutrients_per_100g: { code: string; amount: number }[];
+  servings: FoodServing[];
+};
+
+export async function fetchFoodPortion(id: string): Promise<FoodPortion> {
+  const d = await apiFetch<FoodDetailRecord>(`/foods/${encodeURIComponent(id)}`);
+  const n = new Map(d.nutrients_per_100g.map((x) => [x.code, x.amount]));
+  const servings = (d.servings ?? []).filter((x) => x.grams > 0);
+  return {
+    id: d.id,
+    name: d.name,
+    servings: servings.length > 0 ? servings : [{ name: "100 g", grams: 100 }],
+    per100: {
+      kcal: n.get("calories") ?? 0,
+      p: n.get("protein") ?? 0,
+      c: n.get("carbohydrates") ?? 0,
+      f: n.get("fat") ?? 0,
+    },
+    complete: ["calories", "protein", "carbohydrates", "fat"].every((k) => n.has(k)),
+  };
+}
+
 /* ---------------- Backend data -> UI ka Meal ---------------- */
 
 // Backend mein recipe ki tasveer nahi hoti; UI ke gol "plate" ke rang naam se tay hote hain
