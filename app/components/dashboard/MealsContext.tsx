@@ -18,6 +18,9 @@ export type Snack = {
   p: number;
   c: number;
   f: number;
+  /** Foods catalog se chuna ho to: backend grams se asli nutrition nikalta hai */
+  foodId?: string;
+  grams?: number;
 };
 
 type DayStatus = "loading" | "ready" | "error";
@@ -361,7 +364,18 @@ async function toggleLogged(offset: number, index: number) {
 async function addSnack(offset: number, snack: Snack) {
   const key = dayKey(offset);
   try {
-    const created = await api.createSnack(key, snack);
+    let created: api.SnackData;
+    if (snack.foodId && snack.grams) {
+      try {
+        created = await api.createFoodSnack(key, snack.foodId, snack.grams);
+      } catch (e) {
+        // Purana backend food_id na samjhe (400/422) to wahi nutrition naam ke saath
+        if (!(e instanceof ApiError && (e.status === 400 || e.status === 422))) throw e;
+        created = await api.createSnack(key, snack);
+      }
+    } else {
+      created = await api.createSnack(key, snack);
+    }
     patchDay(key, (d) => ({ ...d, snacks: [...d.snacks, created] }));
   } catch {
     /* save nahi hua, list waisi hi rahegi */
